@@ -1,0 +1,18 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::594671381337:oidc-provider/oidc.eks.us-east-1.amazonaws.com/id/2D457EFD3F5C50056D1E1B3227182F18"
+      },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "oidc.eks.us-east-1.amazonaws.com/id/2D457EFD3F5C50056D1E1B3227182F18:sub": "system:serviceaccount:devops-platform:devops-platform-backend",
+          "oidc.eks.us-east-1.amazonaws.com/id/2D457EFD3F5C50056D1E1B3227182F18:aud": "sts.amazonaws.com"
+        }
+      }
+    }
+  ]
+}

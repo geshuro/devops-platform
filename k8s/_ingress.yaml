@@ -1,0 +1,85 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: devops-platform-ingress
+  namespace: devops-platform
+  labels:
+    app.kubernetes.io/name: devops-platform
+    app.kubernetes.io/component: ingress
+  annotations:
+    # AWS Load Balancer Controller annotations
+    kubernetes.io/ingress.class: "alb"
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/backend-protocol: HTTP
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+    alb.ingress.kubernetes.io/healthcheck-interval-seconds: "30"
+    alb.ingress.kubernetes.io/healthcheck-timeout-seconds: "5"
+    alb.ingress.kubernetes.io/healthy-threshold-count: "2"
+    alb.ingress.kubernetes.io/unhealthy-threshold-count: "2"
+    alb.ingress.kubernetes.io/load-balancer-name: devops-platform-alb
+    
+    # SSL/TLS configuration (uncomment and configure with your certificate ARN)
+    # alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS":443}]'
+    # alb.ingress.kubernetes.io/ssl-redirect: '443'
+    # alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:594671381337:certificate/your-certificate-id
+    
+    # Security group configuration
+    alb.ingress.kubernetes.io/security-groups: devops-platform-alb-sg
+    
+    # CORS configuration
+    nginx.ingress.kubernetes.io/cors-allow-origin: "*"
+    nginx.ingress.kubernetes.io/cors-allow-methods: "GET, POST, PUT, DELETE, OPTIONS"
+    nginx.ingress.kubernetes.io/cors-allow-headers: "Origin, Content-Type, Authorization, Accept, X-Requested-With"
+spec:
+  rules:
+  - host: abcc5fee858ec467fa9e2c6a09486a81-7475adbe98e4576f.elb.us-east-1.amazonaws.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: devops-platform-frontend
+            port:
+              number: 80
+      - path: /api
+        pathType: Prefix
+        backend:
+          service:
+            name: devops-platform-backend
+            port:
+              number: 8080
+      - path: /health
+        pathType: Exact
+        backend:
+          service:
+            name: devops-platform-backend
+            port:
+              number: 8080
+  # TLS configuration (uncomment when using HTTPS)
+  # tls:
+  # - hosts:
+  #   - devops-platform.yourdomain.com
+  #   secretName: devops-platform-tls
+
+---
+# Security Group for ALB (to be created outside Kubernetes)
+# This is a reference for the AWS CLI commands to create the security group
+# 
+# aws ec2 create-security-group \
+#   --group-name devops-platform-alb-sg \
+#   --description "Security group for DevOps Platform ALB" \
+#   --vpc-id vpc-073a2a086401532fc
+
+# aws ec2 authorize-security-group-ingress \
+#   --group-id sg-0b00ff70e3c17c8b3 \
+#   --protocol tcp \
+#   --port 80 \
+#   --cidr 0.0.0.0/0
+
+# aws ec2 authorize-security-group-ingress \
+#   --group-id sg-0b00ff70e3c17c8b3 \
+#   --protocol tcp \
+#   --port 443 \
+#   --cidr 0.0.0.0/0

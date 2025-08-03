@@ -1,0 +1,228 @@
+<div class="container">
+  <!-- Header -->
+  <div class="row mb-4">
+    <div class="col">
+      <h2>
+        <i class="bi bi-plus-circle me-2" *ngIf="!isEditMode"></i>
+        <i class="bi bi-pencil me-2" *ngIf="isEditMode"></i>
+        {{ isEditMode ? 'Edit Parameter' : 'Create Parameter' }}
+      </h2>
+      <p class="text-muted">
+        {{ isEditMode ? 'Update an existing parameter in AWS Systems Manager Parameter Store' : 'Create a new parameter in AWS Systems Manager Parameter Store' }}
+      </p>
+    </div>
+    <div class="col-auto">
+      <button type="button" class="btn btn-outline-secondary" (click)="cancel()">
+        <i class="bi bi-arrow-left me-1"></i>
+        Back to List
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div *ngIf="loading" class="text-center py-4">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Loading parameter...</span>
+    </div>
+    <p class="mt-2 text-muted">Loading parameter data...</p>
+  </div>
+
+  <!-- Error Alert -->
+  <div *ngIf="error" class="alert alert-danger alert-dismissible fade show" role="alert">
+    <i class="bi bi-exclamation-triangle me-2"></i>
+    {{ error }}
+    <button type="button" class="btn-close" (click)="error = null"></button>
+  </div>
+
+  <!-- Form -->
+  <div *ngIf="!loading" class="card">
+    <div class="card-header">
+      <h5 class="mb-0">Parameter Information</h5>
+    </div>
+    <div class="card-body">
+      <form (ngSubmit)="onSubmit()" #parameterForm="ngForm">
+        <div class="row">
+          <!-- Basic Information -->
+          <div class="col-md-6">
+            <div class="mb-3">
+              <label for="environment" class="form-label">Environment *</label>
+              <select id="environment" class="form-select" [(ngModel)]="parameter.environment" 
+                      name="environment" required [disabled]="isEditMode">
+                <option *ngFor="let env of environments" [value]="env">{{ env }}</option>
+              </select>
+              <div class="form-text">
+                Target environment for this parameter
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="project" class="form-label">Project *</label>
+              <input type="text" id="project" class="form-control" [(ngModel)]="parameter.project" 
+                     name="project" required [disabled]="isEditMode"
+                     placeholder="Enter project name">
+              <div class="form-text">
+                Project or application name (letters, numbers, underscores, hyphens only)
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="name" class="form-label">Parameter Name *</label>
+              <input type="text" id="name" class="form-control" [(ngModel)]="parameter.name" 
+                     name="name" required [disabled]="isEditMode"
+                     placeholder="Enter parameter name">
+              <div class="form-text">
+                Unique parameter name (letters, numbers, underscores, hyphens only)
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="type" class="form-label">Parameter Type *</label>
+              <select id="type" class="form-select" [(ngModel)]="parameter.type" 
+                      name="type" required (change)="onTypeChange()">
+                <option *ngFor="let type of parameterTypes" [value]="type">{{ type }}</option>
+              </select>
+              <div class="form-text">
+                <div *ngIf="parameter.type === 'String'">
+                  <i class="bi bi-info-circle text-primary me-1"></i>
+                  Plain text parameter
+                </div>
+                <div *ngIf="parameter.type === 'StringList'">
+                  <i class="bi bi-info-circle text-info me-1"></i>
+                  Comma-separated list of values
+                </div>
+                <div *ngIf="parameter.type === 'SecureString'">
+                  <i class="bi bi-shield-lock text-warning me-1"></i>
+                  Encrypted parameter (KMS encrypted)
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Value and Description -->
+          <div class="col-md-6">
+            <div class="mb-3">
+              <label for="value" class="form-label">Parameter Value *</label>
+              <input *ngIf="parameter.type === 'SecureString'" 
+                     id="value" type="password" class="form-control" [(ngModel)]="parameter.value" 
+                     name="value" required placeholder="Enter parameter value">
+              <textarea *ngIf="parameter.type !== 'SecureString'" 
+                        id="value" class="form-control" [(ngModel)]="parameter.value" 
+                        name="value" required rows="4"
+                        placeholder="Enter parameter value"></textarea>
+              <div class="form-text">
+                <div *ngIf="parameter.type === 'SecureString'" class="text-warning">
+                  <i class="bi bi-shield-lock me-1"></i>
+                  This value will be encrypted
+                </div>
+                <div *ngIf="parameter.type === 'StringList'" class="text-info">
+                  <i class="bi bi-list-ul me-1"></i>
+                  Enter comma-separated values
+                </div>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="description" class="form-label">Description</label>
+              <textarea id="description" class="form-control" [(ngModel)]="parameter.description" 
+                        name="description" rows="3"
+                        placeholder="Enter parameter description (optional)"></textarea>
+              <div class="form-text">
+                Optional description to help identify the parameter's purpose
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tags Section -->
+        <div class="mb-4">
+          <h6 class="mb-3">
+            <i class="bi bi-tags me-2"></i>
+            Tags
+          </h6>
+          
+          <!-- Existing Tags -->
+          <div *ngIf="getTagKeys().length > 0" class="mb-3">
+            <div class="d-flex flex-wrap gap-2">
+              <span *ngFor="let key of getTagKeys()" class="badge bg-secondary d-flex align-items-center">
+                {{ key }}: {{ parameter.tags![key] }}
+                <button type="button" class="btn-close btn-close-white ms-2" 
+                        (click)="removeTag(key)" title="Remove tag"></button>
+              </span>
+            </div>
+          </div>
+
+          <!-- Add New Tag -->
+          <div class="row g-2">
+            <div class="col-md-4">
+              <input type="text" class="form-control form-control-sm" 
+                     [(ngModel)]="newTagKey" name="newTagKey"
+                     placeholder="Tag key">
+            </div>
+            <div class="col-md-4">
+              <input type="text" class="form-control form-control-sm" 
+                     [(ngModel)]="newTagValue" name="newTagValue"
+                     placeholder="Tag value">
+            </div>
+            <div class="col-md-4">
+              <button type="button" class="btn btn-outline-primary btn-sm" 
+                      (click)="addTag()" [disabled]="!newTagKey.trim() || !newTagValue.trim()">
+                <i class="bi bi-plus me-1"></i>
+                Add Tag
+              </button>
+            </div>
+          </div>
+          <div class="form-text">
+            Tags help organize and categorize your parameters
+          </div>
+        </div>
+
+        <!-- Form Actions -->
+        <div class="d-flex justify-content-between">
+          <button type="button" class="btn btn-outline-secondary" (click)="cancel()">
+            <i class="bi bi-x-circle me-1"></i>
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="!parameterForm.form.valid || submitting">
+            <span *ngIf="submitting" class="spinner-border spinner-border-sm me-2" role="status">
+              <span class="visually-hidden">Loading...</span>
+            </span>
+            <i *ngIf="!submitting && !isEditMode" class="bi bi-plus-circle me-1"></i>
+            <i *ngIf="!submitting && isEditMode" class="bi bi-check-circle me-1"></i>
+            {{ isEditMode ? 'Update Parameter' : 'Create Parameter' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Help Section -->
+  <div class="card mt-4">
+    <div class="card-header">
+      <h6 class="mb-0">
+        <i class="bi bi-question-circle me-2"></i>
+        Parameter Guidelines
+      </h6>
+    </div>
+    <div class="card-body">
+      <div class="row">
+        <div class="col-md-6">
+          <h6>Naming Conventions</h6>
+          <ul class="small">
+            <li>Use descriptive names that indicate the parameter's purpose</li>
+            <li>Only letters, numbers, underscores, and hyphens are allowed</li>
+            <li>Keep names concise but meaningful</li>
+            <li>Examples: <code>database_host</code>, <code>api-key</code>, <code>max_connections</code></li>
+          </ul>
+        </div>
+        <div class="col-md-6">
+          <h6>Parameter Types</h6>
+          <ul class="small">
+            <li><strong>String:</strong> Plain text values (URLs, names, etc.)</li>
+            <li><strong>StringList:</strong> Comma-separated values</li>
+            <li><strong>SecureString:</strong> Encrypted sensitive data (passwords, keys)</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

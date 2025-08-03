@@ -1,0 +1,30 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: devops-platform-backend-pdb
+  namespace: devops-platform
+  labels:
+    app.kubernetes.io/name: devops-platform
+    app.kubernetes.io/component: backend-pdb
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: devops-platform
+      app.kubernetes.io/component: backend
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: devops-platform-frontend-pdb
+  namespace: devops-platform
+  labels:
+    app.kubernetes.io/name: devops-platform
+    app.kubernetes.io/component: frontend-pdb
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: devops-platform
+      app.kubernetes.io/component: frontend

@@ -1,0 +1,85 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: devops-platform-backend-policy
+  namespace: devops-platform
+  labels:
+    app.kubernetes.io/name: devops-platform
+    app.kubernetes.io/component: backend-network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: devops-platform
+      app.kubernetes.io/component: backend
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: devops-platform
+          app.kubernetes.io/component: frontend
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system  # Allow ingress controller
+    - namespaceSelector:
+        matchLabels:
+          name: ingress-nginx  # Allow ingress controller
+    ports:
+    - protocol: TCP
+      port: 8080
+  egress:
+  - to: []  # Allow all outbound traffic for AWS API calls
+    ports:
+    - protocol: TCP
+      port: 443
+    - protocol: TCP
+      port: 53
+    - protocol: UDP
+      port: 53
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: devops-platform-frontend-policy
+  namespace: devops-platform
+  labels:
+    app.kubernetes.io/name: devops-platform
+    app.kubernetes.io/component: frontend-network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: devops-platform
+      app.kubernetes.io/component: frontend
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system  # Allow ingress controller
+    - namespaceSelector:
+        matchLabels:
+          name: ingress-nginx  # Allow ingress controller
+    - podSelector: {}  # Allow from any pod in the same namespace
+    ports:
+    - protocol: TCP
+      port: 80
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: devops-platform
+          app.kubernetes.io/component: backend
+    ports:
+    - protocol: TCP
+      port: 8080
+  - to: []  # Allow DNS resolution
+    ports:
+    - protocol: TCP
+      port: 53
+    - protocol: UDP
+      port: 53
